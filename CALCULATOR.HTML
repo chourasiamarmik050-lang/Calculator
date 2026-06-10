@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scientific Calculator</title>
+    <style>
+        /* Base Setup & Deep Space Background */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        }
+
+        body {
+            background: #060810;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Fullscreen 3D Canvas Background */
+        #bg-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        /* Responsive Glassmorphic Calculator Container */
+        .calculator-container {
+            position: relative;
+            z-index: 10;
+            /* Default fallback color spill setting */
+            background: radial-gradient(circle at 50% 50%, rgba(56, 189, 248, 0.15) 0%, rgba(15, 23, 42, 0.8) 70%);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 24px;
+            padding: 24px;
+            width: 480px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+            transition: background 0.4s ease-out, box-shadow 0.4s ease-out;
+        }
+
+        .brand-name {
+            text-align: center;
+            font-size: 1.1rem;
+            font-weight: 600;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            margin-bottom: 16px;
+            color: #ffffff;
+            opacity: 0.8;
+        }
+
+        /* Dual-Row Premium Screen Display */
+        .screen {
+            background: rgba(10, 15, 30, 0.85);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            padding: 16px;
+            margin-bottom: 20px;
+            text-align: right;
+            min-height: 100px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .screen-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.85rem;
+            color: #64748b;
+        }
+
+        #mode-indicator {
+            background: rgba(255, 255, 255, 0.05);
+            color: #94a3b8;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: color 0.3s;
+        }
+
+        #history-display {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 80%;
+        }
+
+        #main-display {
+            font-size: 2.2rem;
+            font-weight: 500;
+            color: #f8fafc;
+            white-space: nowrap;
+            overflow-x: auto;
+            scrollbar-width: none;
+            transition: color 0.3s;
+        }
+        #main-display::-webkit-scrollbar { display: none; }
+
+        /* Scientific Grid Layout (5 Columns) */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 10px;
+        }
+
+        /* Base Button Styling */
+        button {
+            border: none;
+            outline: none;
+            padding: 14px;
+            font-size: 1.05rem;
+            font-weight: 600;
+            border-radius: 12px;
+            cursor: pointer;
+            color: #f8fafc;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.02);
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        button:hover {
+            background: rgba(255, 255, 255, 0.12);
+            transform: translateY(-2px);
+            border-color: rgba(255, 255, 255, 0.1);
+        }
+
+        button:active {
+            transform: scale(0.95);
+        }
+
+        /* Special UI Action Overrides */
+        button.clear-btn {
+            color: #f43f5e;
+            background: rgba(244, 63, 94, 0.08);
+        }
+        button.clear-btn:hover {
+            background: rgba(244, 63, 94, 0.2);
+        }
+
+        button.equal-btn {
+            background: rgba(255, 255, 255, 0.15);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        button.equal-btn:hover {
+            background: rgba(255, 255, 255, 0.25);
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="bg-canvas"></canvas>
+
+    <div class="calculator-container" id="calc-body">
+        <div class="brand-name"> Calculator</div>
+        
+        <div class="screen">
+            <div class="screen-top">
+                <span id="mode-indicator" onclick="toggleMode()">DEG</span>
+                <div id="history-display"></div>
+            </div>
+            <div id="main-display">0</div>
+        </div>
+
+        <div class="grid">
+            <button onclick="handleBtnClick(this, () => runScientific('sin'))">sin</button>
+            <button onclick="handleBtnClick(this, () => runScientific('cos'))">cos</button>
+            <button onclick="handleBtnClick(this, () => runScientific('tan'))">tan</button>
+            <button class="clear-btn" onclick="handleBtnClick(this, () => clearAll())">AC</button>
+            <button class="clear-btn" onclick="handleBtnClick(this, () => deleteLast())">⌫</button>
+
+            <button onclick="handleBtnClick(this, () => runScientific('ln'))">ln</button>
+            <button onclick="handleBtnClick(this, () => runScientific('log'))">log</button>
+            <button onclick="handleBtnClick(this, () => runScientific('sqrt'))">√</button>
+            <button onclick="handleBtnClick(this, () => runScientific('sq'))">x²</button>
+            <button onclick="handleBtnClick(this, () => appendOperator('/'))">÷</button>
+
+            <button onclick="handleBtnClick(this, () => runScientific('cube'))">x³</button>
+            <button onclick="handleBtnClick(this, () => appendOperator('**'))">x^y</button>
+            <button onclick="handleBtnClick(this, () => appendNumber('7'))">7</button>
+            <button onclick="handleBtnClick(this, () => appendNumber('8'))">8</button>
+            <button onclick="handleBtnClick(this, () => appendNumber('9'))">9</button>
+
+            <button onclick="handleBtnClick(this, () => runScientific('reciprocal'))">1/x</button>
+            <button onclick="handleBtnClick(this, () => appendConstant('pi'))">π</button>
+            <button onclick="handleBtnClick(this, () => appendNumber('4'))">4</button>
+            <button onclick="handleBtnClick(this, () => appendNumber('5'))">5</button>
+            <button onclick="handleBtnClick(this, () => appendNumber('6'))">6</button>
+
+            <button onclick="handleBtnClick(this, () => runScientific('factorial'))">n!</button>
+            <button onclick="handleBtnClick(this, () => appendConstant('e'))">e</button>
+            <button onclick="handleBtnClick(this, () => appendNumber('1'))">1</button>
+            <button onclick="handleBtnClick(this, () => appendNumber('2'))">2</button>
+            <button onclick="handleBtnClick(this, () => appendNumber('3'))">3</button>
+
+            <button onclick="handleBtnClick(this, () => appendOperator('*'))">×</button>
+            <button onclick="handleBtnClick(this, () => appendOperator('-'))">−</button>
+            <button onclick="handleBtnClick(this, () => appendNumber('0'))">0</button>
+            <button onclick="handleBtnClick(this, () => appendNumber('.'))">.</button>
+            <button onclick="handleBtnClick(this, () => appendOperator('+'))">+</button>
+
+            <button style="grid-column: span 5;" class="equal-btn" onclick="handleBtnClick(this, () => evaluateExpression())">=</button>
+        </div>
+    </div>
+
+    <script>
+        /**************************************************************
+         * SECTION 1: INTERACTIVE POPPING RGB COLOR ENGINE
+         **************************************************************/
+        const calcBody = document.getElementById('calc-body');
+        const mainDisplay = document.getElementById('main-display');
+        const modeIndicator = document.getElementById('mode-indicator');
+
+        function handleBtnClick(element, calculationLogic) {
+            // 1. Generate an unpredictable neon RGB color palette combo
+            const hue = Math.floor(Math.random() * 360);
+            const primaryGlow = `hsla(${hue}, 95%, 60%, 0.22)`;
+            const textGlow = `hsla(${hue}, 95%, 65%, 1)`;
+            
+            // 2. Explode the color across the glass body backdrop card dynamically
+            calcBody.style.background = `radial-gradient(circle at 50% 50%, ${primaryGlow} 0%, rgba(15, 23, 42, 0.85) 75%)`;
+            calcBody.style.boxShadow = `0 25px 50px -12px ${hslaToRgba(hue, 0.3)}`;
+            
+            // 3. Coordinate highlights on vital peripheral elements
+            mainDisplay.style.color = textGlow;
+            modeIndicator.style.color = textGlow;
+
+            // 4. Run the inner calculation logic smoothly
+            calculationLogic();
+        }
+
+        // Helper string handler for smooth structural box shadow conversions
+        function hslaToRgba(h, alpha) {
+            return `hsla(${h}, 90%, 50%, ${alpha})`;
+        }
+
+        /**************************************************************
+         * SECTION 2: 3D CUBE BACKGROUND ENGINE
+         **************************************************************/
+        const canvas = document.getElementById('bg-canvas');
+        const ctx = canvas.getContext('2d');
+        let width = canvas.width = window.innerWidth;
+        let height = canvas.height = window.innerHeight;
+
+        window.addEventListener('resize', () => {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        });
+
+        class Cube3D {
+            constructor(x, y, z, size, speedX, speedY) {
+                this.x = x; this.y = y; this.z = z;
+                this.size = size;
+                this.angleX = Math.random() * Math.PI;
+                this.angleY = Math.random() * Math.PI;
+                this.speedX = speedX; this.speedY = speedY;
+                this.vertices = [
+                    [-1,-1,-1], [1,-1,-1], [1,1,-1], [-1,1,-1],
+                    [-1,-1,1],  [1,-1,1],  [1,1,1],  [-1,1,1]
+                ];
+                this.edges = [
+                    [0,1], [1,2], [2,3], [3,0], [4,5], [5,6], 
+                    [6,7], [7,4], [0,4], [1,5], [2,6], [3,7]
+                ];
+            }
+            updateAndDraw() {
+                this.angleX += this.speedX;
+                this.angleY += this.speedY;
+                const projected = [];
+                const fov = 400;
+
+                for (let vertex of this.vertices) {
+                    let x = vertex[0] * this.size;
+                    let y = vertex[1] * this.size;
+                    let z = vertex[2] * this.size;
+
+                    let rY1 = y * Math.cos(this.angleX) - z * Math.sin(this.angleX);
+                    let rZ1 = y * Math.sin(this.angleX) + z * Math.cos(this.angleX);
+                    let rX2 = x * Math.cos(this.angleY) + rZ1 * Math.sin(this.angleY);
+                    let rZ2 = -x * Math.sin(this.angleY) + rZ1 * Math.cos(this.angleY);
+
+                    let sz = rZ2 + this.z;
+                    let scale = fov / (fov + sz);
+                    projected.push({ x: (rX2 * scale) + this.x, y: (rY1 * scale) + this.y });
+                }
+
+                ctx.beginPath();
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+                ctx.lineWidth = 1;
+                for (let edge of this.edges) {
+                    ctx.moveTo(projected[edge[0]].x, projected[edge[0]].y);
+                    ctx.lineTo(projected[edge[1]].x, projected[edge[1]].y);
+                }
+                ctx.stroke();
+            }
+        }
+
+        const cubes = [
+            new Cube3D(width * 0.12, height * 0.2, 40, 50, 0.002, 0.003),
+            new Cube3D(width * 0.88, height * 0.2, 10, 65, 0.003, 0.001),
+            new Cube3D(width * 0.15, height * 0.8, 60, 45, 0.001, 0.002),
+            new Cube3D(width * 0.82, height * 0.8, 20, 75, 0.003, 0.002)
+        ];
+
+        function animate() {
+            ctx.clearRect(0, 0, width, height);
+            cubes.forEach(c => c.updateAndDraw());
+            requestAnimationFrame(animate);
+        }
+        animate();
+
+        /**************************************************************
+         * SECTION 3: SCIENTIFIC MATH UTILITIES ENGINE
+         **************************************************************/
+        const historyDisplay = document.getElementById('history-display');
+        
+        let currentExpression = '';
+        let isEvaluated = false;
+        let isDegreeMode = true;
+
+        function toggleMode() {
+            isDegreeMode = !isDegreeMode;
+            modeIndicator.innerText = isDegreeMode ? 'DEG' : 'RAD';
+        }
+
+        function appendNumber(num) {
+            if (isEvaluated) {
+                currentExpression = '';
+                isEvaluated = false;
+            }
+            if (num === '.') {
+                const parts = currentExpression.split(/[\+\-\*\/]|\*\*+/);
+                if (parts[parts.length - 1].includes('.')) return;
+            }
+            currentExpression += num;
+            updateDisplay();
+        }
+
+        function appendOperator(op) {
+            if (currentExpression === '' && op !== '-') return;
+            isEvaluated = false;
+            
+            const lastChar = currentExpression.slice(-1);
+            const lastTwo = currentExpression.slice(-2);
+            
+            if (['+', '-', '*', '/'].includes(lastChar) || lastTwo === '**') {
+                if (lastTwo === '**') currentExpression = currentExpression.slice(0, -2) + op;
+                else currentExpression = currentExpression.slice(0, -1) + op;
+            } else {
+                currentExpression += op;
+            }
+            updateDisplay();
+        }
+
+        function appendConstant(constant) {
+            if (isEvaluated) { currentExpression = ''; isEvaluated = false; }
+            currentExpression += (constant === 'pi') ? Math.PI : Math.E;
+            updateDisplay();
+        }
+
+        function clearAll() {
+            currentExpression = '';
+            historyDisplay.innerText = '';
+            mainDisplay.innerText = '0';
+            isEvaluated = false;
+        }
+
+        function deleteLast() {
+            if (isEvaluated) { clearAll(); return; }
+            currentExpression = currentExpression.toString().slice(0, -1);
+            updateDisplay();
+        }
+
+        function runScientific(func) {
+            if (currentExpression === '') return;
+            let currentVal;
+            
+            try {
+                currentVal = eval(currentExpression);
+            } catch {
+                showError();
+                return;
+            }
+
+            let result;
+            switch(func) {
+                case 'sin':
+                    result = Math.sin(isDegreeMode ? (currentVal * Math.PI / 180) : currentVal);
+                    historyDisplay.innerText = `sin(${currentVal}${isDegreeMode?'°':''})`;
+                    break;
+                case 'cos':
+                    result = Math.cos(isDegreeMode ? (currentVal * Math.PI / 180) : currentVal);
+                    historyDisplay.innerText = `cos(${currentVal}${isDegreeMode?'°':''})`;
+                    break;
+                case 'tan':
+                    result = Math.tan(isDegreeMode ? (currentVal * Math.PI / 180) : currentVal);
+                    historyDisplay.innerText = `tan(${currentVal}${isDegreeMode?'°':''})`;
+                    break;
+                case 'sqrt':
+                    if (currentVal < 0) { showError("Invalid Input"); return; }
+                    result = Math.sqrt(currentVal);
+                    historyDisplay.innerText = `√(${currentVal})`;
+                    break;
+                case 'sq':
+                    result = Math.pow(currentVal, 2);
+                    historyDisplay.innerText = `(${currentVal})²`;
+                    break;
+                case 'cube':
+                    result = Math.pow(currentVal, 3);
+                    historyDisplay.innerText = `(${currentVal})³`;
+                    break;
+                case 'reciprocal':
+                    if (currentVal === 0) { showError("Can't divide by 0"); return; }
+                    result = 1 / currentVal;
+                    historyDisplay.innerText = `1/(${currentVal})`;
+                    break;
+                case 'ln':
+                    if (currentVal <= 0) { showError("Invalid Input"); return; }
+                    result = Math.log(currentVal);
+                    historyDisplay.innerText = `ln(${currentVal})`;
+                    break;
+                case 'log':
+                    if (currentVal <= 0) { showError("Invalid Input"); return; }
+                    result = Math.log10(currentVal);
+                    historyDisplay.innerText = `log(${currentVal})`;
+                    break;
+                case 'factorial':
+                    if (currentVal < 0 || currentVal % 1 !== 0) { showError("Invalid Input"); return; }
+                    result = computeFactorial(currentVal);
+                    historyDisplay.innerText = `${currentVal}!`;
+                    break;
+            }
+
+            currentExpression = sanitizeResult(result).toString();
+            mainDisplay.innerText = currentExpression;
+            isEvaluated = true;
+        }
+
+        function computeFactorial(n) {
+            if (n === 0 || n === 1) return 1;
+            let res = 1;
+            for (let i = 2; i <= n; i++) res *= i;
+            return res;
+        }
+
+        function evaluateExpression() {
+            if (currentExpression === '') return;
+            if (/\/0(?![.0-9])/.test(currentExpression)) {
+                showError("Can't divide by 0");
+                return;
+            }
+
+            try {
+                let prettyExpression = currentExpression.replace(/\*\*/g, '^');
+                historyDisplay.innerText = prettyExpression + ' =';
+                
+                let evalOutput = eval(currentExpression);
+                currentExpression = sanitizeResult(evalOutput).toString();
+                mainDisplay.innerText = currentExpression;
+                isEvaluated = true;
+            } catch {
+                showError();
+            }
+        }
+
+        function sanitizeResult(val) {
+            if (typeof val !== 'number' || isNaN(val)) return "Error";
+            return val % 1 !== 0 ? parseFloat(val.toFixed(10)) : val;
+        }
+
+        function showError(msg = "Error") {
+            mainDisplay.innerText = msg;
+            currentExpression = '';
+            isEvaluated = true;
+        }
+
+        function updateDisplay() {
+            let userDisplay = currentExpression.replace(/\*\*/g, '^');
+            mainDisplay.innerText = userDisplay || '0';
+        }
+    </script>
+</body>
+</html>
